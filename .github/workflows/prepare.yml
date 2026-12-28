@@ -1,27 +1,34 @@
 name: Prepare dictionary data
+
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'scripts/**'
-      - 'sources/**'
-      - '.github/workflows/prepare.yml'
+
 jobs:
   prepare:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - name: Download Rechko-derived baseline
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Download original dictionary with Git LFS
+        uses: actions/checkout@v4
+        with:
+          repository: yanosh-k/bulgarian_dictionary
+          ref: master
+          path: upstream
+          lfs: true
+
+      - name: Merge dictionary data
         run: |
-          mkdir -p input output
-          curl --fail --location --retry 3 --output input/rechko.jsonl https://raw.githubusercontent.com/yanosh-k/bulgarian_dictionary/master/bulgarian_dictionary.jsonl
-      - name: Merge dictionaries
-        shell: bash
-        run: |
-          shopt -s nullglob
-          files=(input/rechko.jsonl sources/*.jsonl)
-          python3 scripts/merge.py "${files[@]}" --out output/dictionary_merged.jsonl | tee output/report.json
-      - uses: actions/upload-artifact@v4
+          mkdir -p output
+          python3 scripts/merge.py \
+            upstream/bulgarian_dictionary.jsonl \
+            --out output/dictionary_merged.jsonl \
+            | tee output/report.json
+
+      - name: Upload results
+        uses: actions/upload-artifact@v4
         with:
           name: dictionary-data
           path: output/
