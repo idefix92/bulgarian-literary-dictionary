@@ -1,85 +1,90 @@
 #!/usr/bin/env python3
-"""Merge compatible Bulgarian JSONL dictionary sources using Python standard library."""
+"""Merge Rechko Bulgarian definitions and Kaikki English glosses without conflating languages."""
 import argparse
 import json
-import pathlib
 import re
 from collections import defaultdict
+from pathlib import Path
 
-BG = re.compile(r'^[А-Яа-яЍѝ]+(?:[- ][А-Яа-яЍѝ]+)*$')
+WORD = re.compile(r"^[А-Яа-яЍѝ]+(?:[- ][А-Яа-яЍѝ]+)*$")
 
-def text(v):
-    if isinstance(v, str):
-        return v.strip()
-    return ''
+def clean(s):
+    return s.strip() if isinstance(s, str) else ""
 
-def definitions(row):
-    result = []
-    if text(row.get('meaning')):
-        result.append(text(row['meaning']))
-    for sense in row.get('senses', []) or []:
-        if not isinstance(sense, dict):
-            continue
-        for gloss in sense.get('glosses', []) or []:
-            if text(gloss):
-                result.append(text(gloss))
-    return result
-
-def forms(row):
-    raw = row.get('derivative_forms', row.get('forms', [])) or []
-    if isinstance(raw, str):
-        raw = [raw]
-    out = []
-    for item in raw:
-        form = text(item if isinstance(item, str) else item.get('form') if isinstance(item, dict) else '')
-        if form and BG.fullmatch(form):
-            out.append(form)
-    return out
+def add_unique(target, values):
+    for value in values:
+        value = clean(value)
+        if value and value not in target:
+            target.append(value)
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('inputs', nargs='+')
-    ap.add_argument('--out', default='dictionary_merged.jsonl')
-    args = ap.parse_args()
-    entries = defaultdict(lambda: {'definitions': [], 'forms': set(), 'sources': set()})
-    counts = defaultdict(int)
-    for file in args.inputs:
-        path = pathlib.Path(file)
-        with path.open(encoding='utf-8') as f:
-            for line in f:
+    p = argparse.ArgumentParser()
+    p.add_argument('--rechko', required=True)
+    p.add_argument('--kaikki')
+    p.add_argument('--out', default='output/dictionary_merged.jsonl')
+    args = p.parse_args()
+    entries = defaultdict(lambda: {'bg': [], 'en': [], 'forms': set(), 'sources': set()})
+    stats = defaultdict(int)
+
+    def load(path, source):
+        with open(path, encoding='utf-8') as stream:
+            for line in stream:
                 try:
                     row = json.loads(line)
                 except json.JSONDecodeError:
-                    counts['invalid_json'] += 1
+                    stats[source + '_invalid_json'] += 1
                     continue
-                if not isinstance(row, dict):
+                if not isinstance(row, dict) or (source == 'kaikki' and row.get('lang_code') not in (None, 'bg')):
                     continue
-                if row.get('lang_code') not in (None, 'bg'):
-                    continue
-                word = text(row.get('base_word') or row.get('word'))
-                if not BG.fullmatch(word):
-                    counts['invalid_word'] += 1
+                word = clean(row.get('base_word') or row.get('word'))
+                if not WORD.fullmatch(word):
+                    stats[source + '_invalid_word'] += 1
                     continue
                 key = word.casefold()
                 entry = entries[key]
-                entry['word'] = entry.get('word', word)
-                entry['forms'].update(forms(row))
+                entry.setdefault('word', word)
+                entry['sources'].add(source)
+                stats[source + '_rows'] += 1
+                if source == 'rechko':
+                    add_unique(entry['bg'], [row.get('meaning')])
+                    raw_forms = row.get('derivative_forms') or []
+                else:
+                    glosses = []
+                    for sense in row.get('senses', []) or []:
+                        if isinstance(sense, dict):
+                            glosses.extend(sense.get('glosses', []) or [])
+                    add_unique(entry['en'], glosses)
+                    raw_forms = row.get('forms') or []
+                if isinstance(raw_forms, str):
+                    raw_forms = [raw_forms]
                 entry['forms'].add(word)
-                entry['sources'].add(path.name)
-                for d in definitions(row):
-                    if d not in entry['definitions']:
-                        entry['definitions'].append(d)
-                counts['input_entries'] += 1
-    output = pathlib.Path(args.out)
-    with output.open('w', encoding='utf-8') as f:
+                for form in raw_forms:
+                    candidate = clean(form if isinstance(form, str) else form.get('form') if isinstance(form, dict) else '')
+                    if WORD.fullmatch(candidate):
+                        entry['forms'].add(candidate)
+
+    load(args.rechko, 'rechko')
+    baseline = set(entries)
+    if args.kaikki:
+        load(args.kaikki, 'kaikki')
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open('w', encoding='utf-8') as stream:
         for key in sorted(entries):
-            entry = entries[key]
-            obj = {'base_word': entry['word'], 'meanings': entry['definitions'],
-                   'derivative_forms': sorted(entry['forms']), 'sources': sorted(entry['sources'])}
-            f.write(json.dumps(obj, ensure_ascii=False) + '\n')
-    print(json.dumps({'input_entries': counts['input_entries'], 'unique_lemmas': len(entries),
-                      'with_definition': sum(bool(e['definitions']) for e in entries.values()),
-                      'invalid_json': counts['invalid_json'], 'invalid_word': counts['invalid_word']}, indent=2))
+            e = entries[key]
+            obj = {'base_word': e['word'], 'definitions_bg': e['bg'], 'definitions_en': e['en'],
+                   'derivative_forms': sorted(e['forms']), 'sources': sorted(e['sources'])}
+            stream.write(json.dumps(obj, ensure_ascii=False) + '\n')
+    report = {'rechko_rows': stats['rechko_rows'], 'rechko_unique_lemmas': len(baseline),
+              'kaikki_rows': stats['kaikki_rows'], 'new_lemmas_from_kaikki': len(entries) - len(baseline),
+              'total_unique_lemmas': len(entries),
+              'with_bulgarian_definition': sum(bool(e['bg']) for e in entries.values()),
+              'with_english_gloss': sum(bool(e['en']) for e in entries.values()),
+              'with_any_explanation': sum(bool(e['bg'] or e['en']) for e in entries.values()),
+              'total_distinct_inflected_spellings': len(set(f for e in entries.values() for f in e['forms'])),
+              'invalid_json': stats['rechko_invalid_json'] + stats['kaikki_invalid_json'],
+              'excluded_nonstandard_headwords': stats['rechko_invalid_word'] + stats['kaikki_invalid_word']}
+    print(json.dumps(report, ensure_ascii=False, indent=2))
 
 if __name__ == '__main__':
     main()
