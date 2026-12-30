@@ -63,7 +63,7 @@ jobs:
       - name: Compile Kindle MOBI7
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
 
           chmod +x upstream/convertors/kindlegen
 
@@ -72,7 +72,7 @@ jobs:
             -gen_ff_mobi7 \
             2>&1 | tee output/kindlegen.log
 
-          echo "Checking generated files..."
+          echo "Searching for generated MOBI..."
 
           find upstream/opf -name '*.mobi' -print
 
@@ -83,12 +83,11 @@ jobs:
             exit 1
           fi
 
-          cp "$MOBI" \
-            output/Bulgarian_Literary_Dictionary.mobi
+          cp "$MOBI" output/Bulgarian_Literary_Dictionary.mobi
 
           test -s output/Bulgarian_Literary_Dictionary.mobi
 
-          echo "MOBI compilation completed."
+          echo "SUCCESS: MOBI file ready!"
           ls -lh output/Bulgarian_Literary_Dictionary.mobi
 
       - name: Upload Kindle dictionary
