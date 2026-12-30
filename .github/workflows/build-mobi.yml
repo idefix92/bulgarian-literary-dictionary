@@ -1,4 +1,4 @@
-name: Build Kindle MOBI
+name: Build Kindle MOBI (v2 with RBE + Rechko)
 
 on:
   workflow_dispatch:
@@ -19,6 +19,13 @@ jobs:
           path: upstream
           lfs: true
 
+      - name: Fetch bgospodinov dictionary (RBE + Rechko SQL)
+        uses: actions/checkout@v4
+        with:
+          repository: bgospodinov/bulgarian_dictionary
+          path: bgospodinov
+          lfs: true
+
       - name: Download Bulgarian Wiktionary data
         shell: bash
         run: |
@@ -31,7 +38,7 @@ jobs:
 
           test "$(wc -c < input/kaikki.jsonl)" -gt 1000000
 
-      - name: Merge and adapt dictionary data
+      - name: Merge Rechko + Wiktionary
         shell: bash
         run: |
           set -euo pipefail
@@ -42,8 +49,24 @@ jobs:
             --out output/merged.jsonl \
             | tee output/report.json
 
+      - name: Enrich with bgospodinov (RBE definitions + Rechko word forms)
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 scripts/enrich_bgospodinov.py \
+            --merged output/merged.jsonl \
+            --bgospodinov-dir bgospodinov \
+            --out output/merged_v2.jsonl \
+            --report output/enrich_report.json
+
+      - name: Adapt to upstream Kindle format
+        shell: bash
+        run: |
+          set -euo pipefail
+
           python3 scripts/to_upstream.py \
-            output/merged.jsonl \
+            output/merged_v2.jsonl \
             output/bulgarian_dictionary.jsonl
 
           test -s output/bulgarian_dictionary.jsonl
@@ -89,7 +112,6 @@ jobs:
 
           if [ -z "$MOBI" ]; then
             echo "ERROR: No valid MOBI file (>1 MB) found."
-            echo "Contents of upstream/opf:"
             ls -lh upstream/opf/ || true
             exit 1
           fi
@@ -105,7 +127,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: kindle-mobi-build
+          name: kindle-mobi-build-v2
           path: output/
           retention-days: 7
           if-no-files-found: error
