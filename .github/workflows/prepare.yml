@@ -19,16 +19,35 @@ jobs:
           path: upstream
           lfs: true
 
-      - name: Merge dictionary data
+      - name: Download Wiktionary Bulgarian data
         run: |
-          mkdir -p output
+          mkdir -p input output
+          curl --fail --location --retry 3 \
+            --output input/kaikki.jsonl \
+            https://kaikki.org/dictionary/Bulgarian/kaikki.org-dictionary-Bulgarian.jsonl
+
+      - name: Verify downloaded files
+        run: |
+          test $(wc -c < upstream/bulgarian_dictionary.jsonl) -gt 1000000
+          test $(wc -c < input/kaikki.jsonl) -gt 1000000
+
+      - name: Merge dictionary data
+        shell: bash
+        run: |
+          set -euo pipefail
           python3 scripts/merge.py \
-            upstream/bulgarian_dictionary.jsonl \
+            --rechko upstream/bulgarian_dictionary.jsonl \
+            --kaikki input/kaikki.jsonl \
             --out output/dictionary_merged.jsonl \
             | tee output/report.json
+
+      - name: Verify dictionary output
+        run: |
+          python3 -c "import json; r=json.load(open('output/report.json')); assert r['total_unique_lemmas'] > 39000, 'Dictionary unexpectedly small'"
+          test $(wc -c < output/dictionary_merged.jsonl) -gt 1000000
 
       - name: Upload results
         uses: actions/upload-artifact@v4
         with:
-          name: dictionary-data
+          name: dictionary-data-v2
           path: output/
