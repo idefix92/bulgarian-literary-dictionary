@@ -1,4 +1,4 @@
-name: Build Kindle MOBI (experimental)
+name: Build Kindle MOBI
 
 on:
   workflow_dispatch:
@@ -29,7 +29,7 @@ jobs:
             --output input/kaikki.jsonl \
             https://kaikki.org/dictionary/Bulgarian/kaikki.org-dictionary-Bulgarian.jsonl
 
-          test $(wc -c < input/kaikki.jsonl) -gt 1000000
+          test "$(wc -c < input/kaikki.jsonl)" -gt 1000000
 
       - name: Merge and adapt dictionary data
         shell: bash
@@ -59,6 +59,8 @@ jobs:
           test -s upstream/opf/bulgarian_dictionary.opf
 
           echo "OPF successfully generated."
+          echo "--- Language check in OPF ---"
+          grep -i "language" upstream/opf/bulgarian_dictionary.opf || true
 
       - name: Compile Kindle MOBI7
         shell: bash
@@ -67,19 +69,28 @@ jobs:
 
           chmod +x upstream/convertors/kindlegen
 
+          set +e
           upstream/convertors/kindlegen \
             upstream/opf/bulgarian_dictionary.opf \
             -gen_ff_mobi7 \
             2>&1 | tee output/kindlegen.log
+          KG_EXIT=${PIPESTATUS[0]}
+          set -e
+
+          echo "KindleGen exit code: $KG_EXIT"
+
+          if [ "$KG_EXIT" -ge 2 ]; then
+            echo "ERROR: KindleGen failed with critical exit code $KG_EXIT."
+            exit "$KG_EXIT"
+          fi
 
           echo "Searching for generated MOBI..."
-
-          find upstream/opf -name '*.mobi' -print
-
-          MOBI=$(find upstream/opf -name '*.mobi' -type f -print -quit)
+          MOBI=$(find upstream -name '*.mobi' -type f -size +1M -print -quit)
 
           if [ -z "$MOBI" ]; then
-            echo "ERROR: No MOBI file generated."
+            echo "ERROR: No valid MOBI file (>1 MB) found."
+            echo "Contents of upstream/opf:"
+            ls -lh upstream/opf/ || true
             exit 1
           fi
 
