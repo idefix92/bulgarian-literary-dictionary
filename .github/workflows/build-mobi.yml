@@ -1,0 +1,42 @@
+name: Build Kindle MOBI (experimental)
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch original converter and KindleGen
+        uses: actions/checkout@v4
+        with:
+          repository: yanosh-k/bulgarian_dictionary
+          ref: master
+          path: upstream
+          lfs: true
+      - name: Download Bulgarian Wiktionary data
+        run: |
+          mkdir -p input output
+          curl -fL --retry 3 -o input/kaikki.jsonl https://kaikki.org/dictionary/Bulgarian/kaikki.org-dictionary-Bulgarian.jsonl
+      - name: Merge and adapt for original converter
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/merge.py --rechko upstream/bulgarian_dictionary.jsonl --kaikki input/kaikki.jsonl --out output/merged.jsonl | tee output/report.json
+          python3 scripts/to_upstream.py output/merged.jsonl output/bulgarian_dictionary.jsonl
+      - name: Generate dictionary OPF and compile MOBI7
+        shell: bash
+        run: |
+          set -euo pipefail
+          php upstream/convertors/jsonl_to_opf.php -i output/bulgarian_dictionary.jsonl
+          find . -name '*.opf' -print
+          chmod +x upstream/convertors/kindlegen
+          OPF=$(find opf -maxdepth 1 -name '*.opf' | head -n 1)
+          test -n "$OPF"
+          upstream/convertors/kindlegen "$OPF" -gen_ff_mobi7 | tee output/kindlegen.log
+          find opf -name '*.mobi' -exec cp {} output/Bulgarian_Literary_Dictionary.mobi \;
+          test -s output/Bulgarian_Literary_Dictionary.mobi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kindle-mobi-build
+          path: output/
