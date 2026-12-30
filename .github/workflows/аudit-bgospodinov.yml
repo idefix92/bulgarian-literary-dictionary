@@ -1,0 +1,62 @@
+name: Audit bgospodinov dictionary
+
+on:
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Fetch upstream Rechko data
+        uses: actions/checkout@v4
+        with:
+          repository: yanosh-k/bulgarian_dictionary
+          ref: master
+          path: upstream
+          lfs: true
+
+      - name: Fetch bgospodinov dictionary
+        uses: actions/checkout@v4
+        with:
+          repository: bgospodinov/bulgarian_dictionary
+          path: bgospodinov
+          lfs: true
+
+      - name: Download Bulgarian Wiktionary data
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p input output
+          curl --fail --location --retry 3 \
+            --output input/kaikki.jsonl \
+            https://kaikki.org/dictionary/Bulgarian/kaikki.org-dictionary-Bulgarian.jsonl
+
+      - name: Build current merged.jsonl
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/merge.py \
+            --rechko upstream/bulgarian_dictionary.jsonl \
+            --kaikki input/kaikki.jsonl \
+            --out output/merged.jsonl \
+            | tee output/report.json
+
+      - name: Run bgospodinov audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/audit_bgospodinov.py \
+            --merged output/merged.jsonl \
+            --bgospodinov-dir bgospodinov \
+            --out output/bgospodinov_audit.json
+
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: bgospodinov-audit
+          path: output/bgospodinov_audit.json
+          retention-days: 7
