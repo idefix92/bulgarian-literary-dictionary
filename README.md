@@ -79,3 +79,16 @@ This project combines data from multiple upstream sources (`yanosh-k/bulgarian_d
 ### Лиценз и авторски права
 
 Този проект комбинира данни от няколко първоначални източника (`yanosh-k/bulgarian_dictionary`, `bgospodinov/bulgarian_dictionary`, който включва лиценз GPLv3, и Wiktionary/kaikki.org). Моля, направете справка със съответните лицензионни условия на всяко от посочените хранилища.
+
+---
+
+### Search Terms / Ключови думи / Suchbegriffe
+
+**Български:**
+Български речник за киндъл, Български речник за Kindle, Български тълковен речник, Български тълковен речник за киндъл, Български тълковен речник за Kindle, Речник Kindle, Речник за Kindle, Речник за киндъл, Киндъл речник български, Български литературен речник, Български електронен речник, Безплатен български речник за Kindle, Най-големият български речник за Kindle, Речко Kindle, РБЕ Kindle, Речник на българския език, Българско-английски речник за Kindle, Словоформи български език, Kindle Scribe български речник, Kindle Paperwhite български речник, Електронна книга речник български
+
+**English:**
+Bulgarian dictionary, Bulgarian dictionary for Kindle, Bulgarian Kindle dictionary, Bulgarian explanatory dictionary, Bulgarian literary dictionary, Bulgarian dictionary mobi, Kindle Scribe Bulgarian dictionary, Kindle Paperwhite Bulgarian dictionary, Free Bulgarian dictionary for Kindle, Best Bulgarian dictionary for Kindle, Largest Bulgarian dictionary Kindle, Bulgarian inflections dictionary, Bulgarian morphology dictionary, Rechko Kindle, RBE Bulgarian dictionary, Wiktionary Bulgarian Kindle, Cyrillic dictionary Kindle, Kindle dictionary download mobi, e-reader Bulgarian dictionary, Bulgarian to English Kindle dictionary
+
+**Deutsch:**
+Bulgarisches Wörterbuch für Kindle, Bulgarisch Wörterbuch Kindle, Wörterbuch Bulgarisch Kindle, Kindle Scribe Wörterbuch Bulgarisch, Kindle Paperwhite Wörterbuch Bulgarisch, Bulgarisches Erklärungswörterbuch, Bulgarisches Literaturwörterbuch, Bulgarisch mobi Wörterbuch, Kostenloses bulgarisches Wörterbuch Kindle, Bestes bulgarisches Wörterbuch für Kindle, Größtes bulgarisches Wörterbuch Kindle, E-Book Wörterbuch Bulgarisch, Kyrillisches Wörterbuch Kindle, Bulgarisch Deutsch Englisch Kindle Wörterbuch, Rechko Wörterbuch Kindle, RBE Wörterbuch Kindle
