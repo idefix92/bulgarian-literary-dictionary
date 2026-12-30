@@ -31,7 +31,7 @@ jobs:
 
           test $(wc -c < input/kaikki.jsonl) -gt 1000000
 
-      - name: Merge and adapt for original converter
+      - name: Merge and adapt dictionary data
         shell: bash
         run: |
           set -euo pipefail
@@ -48,24 +48,54 @@ jobs:
 
           test -s output/bulgarian_dictionary.jsonl
 
-      - name: Generate dictionary OPF and compile MOBI7
+      - name: Generate Kindle OPF
         shell: bash
         run: |
           set -euo pipefail
 
-          echo "Generating Kindle dictionary source..."
-
           php upstream/convertors/jsonl_to_opf.php \
             -i output/bulgarian_dictionary.jsonl
 
-          OPF="upstream/opf/bulgarian_dictionary.opf"
+          test -s upstream/opf/bulgarian_dictionary.opf
 
-          if [ ! -f "$OPF" ]; then
-            echo "ERROR: Dictionary OPF was not generated."
-            find upstream/opf -maxdepth 2 -type f | head -30
+          echo "OPF successfully generated."
+
+      - name: Compile Kindle MOBI7
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          chmod +x upstream/convertors/kindlegen
+
+          upstream/convertors/kindlegen \
+            upstream/opf/bulgarian_dictionary.opf \
+            -gen_ff_mobi7 \
+            2>&1 | tee output/kindlegen.log
+
+          echo "Checking generated files..."
+
+          find upstream/opf -name '*.mobi' -print
+
+          MOBI=$(find upstream/opf -name '*.mobi' -type f -print -quit)
+
+          if [ -z "$MOBI" ]; then
+            echo "ERROR: No MOBI file generated."
             exit 1
           fi
 
-          echo "OPF generated successfully."
+          cp "$MOBI" \
+            output/Bulgarian_Literary_Dictionary.mobi
 
-          chmod +x upstream/
+          test -s output/Bulgarian_Literary_Dictionary.mobi
+
+          echo "MOBI compilation completed."
+          ls -lh output/Bulgarian_Literary_Dictionary.mobi
+
+      - name: Upload Kindle dictionary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kindle-mobi-build
+          path: output/
+          retention-days: 7
+          if-no-files-found: error
